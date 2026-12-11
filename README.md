@@ -62,3 +62,45 @@ SELECT customer_name FROM purchases WHERE product_id = 1 ORDER BY purchase_id;
 ```
 
 Lageret er 0, men både A og B har et køb. B regnede med det gamle lagertal og skrev 0 oven i A's 0. Derfor reagerede reglen `CHECK (stock >= 0)` ikke.
+
+## Forsøg 2: Kun én kunde får konsollen
+
+Brug samme to psql-sessioner. Nulstil først konsollens demodata i A:
+
+```sql
+BEGIN;
+DELETE FROM purchases WHERE product_id = 1;
+UPDATE products SET stock = 1 WHERE product_id = 1;
+COMMIT;
+```
+
+**Terminal A:** Start købet. Vent med at skrive commit, så A holder låsen på produktrækken.
+
+```sql
+\set customer 'A'
+\i /lab/sql/safe/buy.sql
+```
+
+**Terminal B:** Prøv at købe samme konsol. Terminalen venter ved sin UPDATE.
+
+```sql
+\set customer 'B'
+\i /lab/sql/safe/buy.sql
+```
+
+**Tilbage i A:** Gennemfør købet.
+
+```sql
+COMMIT;
+```
+
+B fortsætter nu. Under `READ COMMITTED` tjekker PostgreSQL betingelsen igen på den række, A har ændret. Lageret er 0, så B får `UPDATE 0` og beskeden *Udsolgt*. B indsætter ikke noget køb.
+
+Tjek resultatet i en af terminalerne:
+
+```sql
+SELECT stock FROM products WHERE product_id = 1;
+SELECT customer_name FROM purchases WHERE product_id = 1 ORDER BY purchase_id;
+```
+
+Denne gang er der **0 på lager og ét køb (A)**. Prøv eventuelt igen fra nulstillingen, men skriv `ROLLBACK;` i A i stedet. B kan så købe konsollen, fordi A fortryder både lagerændringen og købet. Skriv `COMMIT;` i B for at afslutte.
