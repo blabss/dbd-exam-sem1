@@ -8,6 +8,7 @@ services:
     volumes:
       - data:/var/lib/postgresql/data
       - ./database/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./sql:/lab/sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shop", "-d", "shop"]
       interval: 2s
